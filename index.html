@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Tabela de Precificação — Confeitaria</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f8f8f8;
+  margin: 0;
+  padding: 20px;
+  color: #333;
+}
+h1 {
+  color: #d97706;
+  text-align: center;
+}
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+  margin-bottom: 20px;
+}
+input[type="number"], input[type="text"] {
+  width: 100%;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 14px;
+}
+button {
+  background: #d97706;
+  color: #fff;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+}
+button.ghost {
+  background: #fff;
+  color: #d97706;
+  border: 1px solid #d97706;
+}
+button:hover { opacity: 0.9; }
+
+.summary {
+  margin-top: 12px;
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.summary div {
+  background: #fafafa;
+  padding: 10px 14px;
+  border-radius: 6px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  font-size: 14px;
+  text-align: center;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+}
+th, td {
+  padding: 8px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+  font-size: 14px;
+}
+th { background: #f0f0f0; color: #555; }
+.right { text-align: right; }
+
+.product-card {
+  display: none;
+  flex-direction: column;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+  background: #fff;
+  gap: 6px;
+}
+.product-card div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+}
+.product-card div label {
+  font-weight: bold;
+}
+.product-card div input {
+  width: 50%;
+  padding: 4px;
+  font-size: 12px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+.product-card button {
+  padding: 4px 8px;
+  font-size: 12px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+@media (max-width: 768px) {
+  table { display: none; }
+  .product-card { display: flex; }
+}
+</style>
+</head>
+<body>
+<h1>Tabela de Precificação — Confeitaria</h1>
+
+<div class="card">
+  <div style="margin-bottom:10px; display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:center;">
+    <label>Markup padrão (%):</label>
+    <input id="defaultMarkup" type="number" value="50" min="0" step="1" style="width:80px" />
+    <button id="addRow" class="ghost">+ Adicionar produto</button>
+    <button id="reset">Limpar tabela</button>
+  </div>
+
+  <table id="priceTable">
+    <thead>
+      <tr>
+        <th>Produto</th>
+        <th>Custo total (R$)</th>
+        <th>Quantidade</th>
+        <th>Preço unit. (R$)</th>
+        <th>Markup (%)</th>
+        <th>Preço venda (R$)</th>
+        <th>Lucro/unid (R$)</th>
+        <th>Margem (%)</th>
+        <th class="right">Ações</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <div id="productCards"></div>
+
+  <div class="summary">
+    <div><b>Total produtos:</b> <span id="totalProducts">0</span></div>
+    <div><b>Custo total:</b> <span id="sumCost">R$ 0,00</span></div>
+    <div><b>Receita estimada:</b> <span id="sumRevenue">R$ 0,00</span></div>
+    <div><b>Lucro estimado:</b> <span id="sumProfit">R$ 0,00</span></div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  function fmt(n){ return Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function currency(n){ return 'R$ ' + fmt(n); }
+
+  const tbody = document.querySelector('#priceTable tbody');
+  const productCards = document.getElementById('productCards');
+  const defaultMarkupEl = document.getElementById('defaultMarkup');
+  const totalProducts = document.getElementById('totalProducts');
+  const sumCost = document.getElementById('sumCost');
+  const sumRevenue = document.getElementById('sumRevenue');
+  const sumProfit = document.getElementById('sumProfit');
+
+  let products = [];
+
+  function createRow(data={name:'Novo produto', cost:0, qty:1, markup: parseFloat(defaultMarkupEl.value)}) {
+    data._initialMarkup = data.markup;
+    products.push(data);
+    renderRow(data);
+    updateAll();
+  }
+
+  function renderRow(data) {
+    const index = products.indexOf(data);
+    // Desktop
+    const tr = document.createElement('tr');
+    tr.dataset.index = index;
+    tr.innerHTML = `
+      <td><input class="name" type="text" value="${data.name}"/></td>
+      <td><input class="cost" type="number" min="0" step="0.01" value="${data.cost}"/></td>
+      <td><input class="qty" type="number" min="1" step="1" value="${data.qty}"/></td>
+      <td class="unit"></td>
+      <td><input class="markup" type="number" min="0" step="0.1" value="${data.markup}"/></td>
+      <td class="sale"></td>
+      <td class="profit"></td>
+      <td class="margin"></td>
+      <td class="right"><button class="remove ghost">Remover</button></td>
+    `;
+    tbody.appendChild(tr);
+
+    // Mobile
+    const card = document.createElement('div');
+    card.className = 'product-card';
+    card.dataset.index = index;
+    card.innerHTML = `
+      <div><label>Produto:</label><input type="text" class="name" value="${data.name}"></div>
+      <div><label>Custo total:</label><input type="number" class="cost" value="${data.cost}"></div>
+      <div><label>Quantidade:</label><input type="number" class="qty" value="${data.qty}"></div>
+      <div><label>Preço unit.:</label><span class="unit"></span></div>
+      <div><label>Markup (%):</label><input type="number" class="markup" value="${data.markup}"></div>
+      <div><label>Preço venda:</label><span class="sale"></span></div>
+      <div><label>Lucro/unid:</label><span class="profit"></span></div>
+      <div><label>Margem:</label><span class="margin"></span></div>
+      <button class="remove ghost">Remover</button>
+    `;
+    productCards.appendChild(card);
+
+    // Eventos inputs desktop
+    tr.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const key = inp.className;
+        data[key] = key==='name'? inp.value : parseFloat(inp.value)||0;
+        updateAll();
+      });
+    });
+    tr.querySelector('.remove').addEventListener('click', ()=>removeProduct(data));
+
+    // Eventos inputs mobile
+    card.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const key = inp.className;
+        data[key] = key==='name'? inp.value : parseFloat(inp.value)||0;
+        updateAll();
+      });
+    });
+    card.querySelector('.remove').addEventListener('click', ()=>removeProduct(data));
+  }
+
+  function removeProduct(data){
+    const index = products.indexOf(data);
+    if(index>-1) products.splice(index,1);
+    const tr = tbody.querySelector(`tr[data-index='${index}']`);
+    if(tr) tr.remove();
+    const card = productCards.querySelector(`.product-card[data-index='${index}']`);
+    if(card) card.remove();
+    updateAll();
+  }
+
+  function updateAll(){
+    let totalC=0, totalR=0;
+    products.forEach((data,index)=>{
+      const unit = data.qty>0 ? data.cost/data.qty : 0;
+      const sale = unit * (1 + data.markup/100);
+      const profitPer = sale - unit;
+      const marginPct = sale>0 ? (profitPer/sale*100) : 0;
+
+      totalC += data.cost;
+      totalR += sale * data.qty;
+
+      const tr = tbody.querySelector(`tr[data-index='${index}']`);
+      if(tr){
+        tr.querySelector('.unit').textContent = currency(unit);
+        tr.querySelector('.sale').textContent = currency(sale);
+        tr.querySelector('.profit').textContent = currency(profitPer);
+        tr.querySelector('.margin').textContent = marginPct.toFixed(1)+'%';
+      }
+
+      const card = productCards.querySelector(`.product-card[data-index='${index}']`);
+      if(card){
+        card.querySelector('.unit').textContent = currency(unit);
+        card.querySelector('.sale').textContent = currency(sale);
+        card.querySelector('.profit').textContent = currency(profitPer);
+        card.querySelector('.margin').textContent = marginPct.toFixed(1)+'%';
+      }
+    });
+
+    totalProducts.textContent = products.length;
+    sumCost.textContent = currency(totalC);
+    sumRevenue.textContent = currency(totalR);
+    sumProfit.textContent = currency(totalR - totalC);
+  }
+
+  // Atualiza produtos quando o markup padrão muda
+  defaultMarkupEl.addEventListener('input', ()=>{
+    const defaultMarkup = parseFloat(defaultMarkupEl.value)||0;
+    products.forEach(p=>{
+      if(p.markup === p._initialMarkup) p.markup = defaultMarkup;
+    });
+    updateAll();
+  });
+
+  document.getElementById('addRow').onclick = ()=>createRow();
+  document.getElementById('reset').onclick = ()=>{ products=[]; tbody.innerHTML=''; productCards.innerHTML=''; updateAll(); };
+
+  createRow({name:'Bolo de cenoura', cost:30, qty:10, markup: parseFloat(defaultMarkupEl.value)});
+});
+</script>
+</body>
+</html>
